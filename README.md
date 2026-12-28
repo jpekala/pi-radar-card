@@ -20,15 +20,16 @@ The card reads Home Assistant's entity states. It does not connect to the Pi or 
 | --- | --- |
 | [v0.2.0](https://github.com/jpekala/pi-radar/releases/tag/v0.2.0) and earlier | No built-in MQTT discovery; use existing Home Assistant binary sensors if available. |
 | [v0.3.0](https://github.com/jpekala/pi-radar/releases/tag/v0.3.0) | Optional MQTT discovery for combined, front and rear motion. Broker login is memory-only and must be entered again after Pi Radar restarts. |
-| [v0.3.1](https://github.com/jpekala/pi-radar/releases/tag/v0.3.1) (recommended published release) | Same motion entities, plus optional encrypted saved login and automatic reconnect after service restart or reboot on supported hosts. |
+| [v0.3.1](https://github.com/jpekala/pi-radar/releases/tag/v0.3.1) | Same motion entities, plus optional encrypted saved login and automatic reconnect after service restart or reboot on supported hosts. |
+| [v0.3.2](https://github.com/jpekala/pi-radar/releases/tag/v0.3.2) (recommended published release) | Same directional entities; verified MQTT TLS on 8883, explicit opt-in for plaintext on 1883, separate local admin key and hardened rediscovery. |
 
-[Pi Radar Card v0.1.0](https://github.com/jpekala/pi-radar-card/releases/tag/v0.1.0) works with the directional binary sensors from both v0.3.x releases. Its manual resource installation was tested by the project on Home Assistant 2026.12.2; that is not a declared minimum Home Assistant version. The card also works independently with other motion binary sensors.
+[Pi Radar Card v0.1.1](https://github.com/jpekala/pi-radar-card/releases/tag/v0.1.1) continues to read these directional Home Assistant binary sensors and fixes the motion entity picker fallback. The original v0.1.0 manual resource installation was tested on Home Assistant 2026.12.2; that is not a declared minimum Home Assistant version. The card also works independently with other motion binary sensors.
 
-**Development branch:** The [December 16 rediscovery and administration hardening](https://github.com/jpekala/pi-radar/commit/8f62dfd0ede7f425abfacadaecd650783d6ab820) is on Pi Radar's `main` branch, not in the v0.3.1 release. It coalesces Home Assistant startup messages, spaces discovery retries, checks for completed MQTT output and recovers from stalled output. It also adds a separate MQTT admin key. Follow the documentation for your installed revision rather than assuming these features are in v0.3.1.
+**Released in v0.3.2:** Home Assistant rediscovery coalesces startup notifications, spaces retries, checks output completion and recovers from stalled output. The independent local MQTT admin key protects setup controls. These features are not in v0.3.1. Follow documentation for your installed version.
 
 ### Set up Pi Radar MQTT (optional)
 
-MQTT is disabled by default. On the Pi, install or upgrade to the published [Pi Radar v0.3.1](https://github.com/jpekala/pi-radar/releases/tag/v0.3.1), following its [version-specific setup guide](https://github.com/jpekala/pi-radar/blob/v0.3.1/README.md#home-assistant). Preserve the existing installation ID and service settings during upgrades.
+MQTT is disabled by default. On the Pi, install or upgrade to the published [Pi Radar v0.3.2](https://github.com/jpekala/pi-radar/releases/tag/v0.3.2), following its [version-specific setup guide](https://github.com/jpekala/pi-radar/blob/v0.3.2/README.md#home-assistant). Preserve the existing installation ID and service settings during upgrades.
 
 1. Ensure Home Assistant is connected to the same local MQTT broker and discovery is enabled. With default topics, give the Pi a dedicated broker account permitted to publish its own `homeassistant/device/pi_radar_<id>/config` and `pi-radar/v1/<id>/#` topics and subscribe to `homeassistant/status`. Replace `<id>` with the Pi's installation ID (stored in `$XDG_STATE_HOME/pi-radar/mqtt-id`, normally `~/.local/state/pi-radar/mqtt-id`). Restrict publishing to `homeassistant/status` to Home Assistant.
 2. In the Pi Radar checkout, install the optional dependency in a virtual environment (install `python3-venv` first if needed):
@@ -38,17 +39,17 @@ MQTT is disabled by default. On the Pi, install or upgrade to the published [Pi 
    .venv/bin/python -m pip install --only-binary=:all: --require-hashes -r requirements-mqtt.txt
    ```
 
-3. Enable the loopback MQTT administration listener. For a foreground run, stop the existing radar service first to release its serial ports, then run `.venv/bin/python -B radar.py --mqtt-admin-port 18087`. For a boot service, follow the [user-service drop-in instructions](https://github.com/jpekala/pi-radar/blob/v0.3.1/README.md#enable-local-setup), then reload and restart the service. If using a different unused admin port, adjust both ends of the tunnel.
+3. Enable the loopback MQTT administration listener. For a foreground run, stop the existing radar service first to release its serial ports, then run `.venv/bin/python -B radar.py --mqtt-admin-port 18087`. For a boot service, follow the [user-service drop-in instructions](https://github.com/jpekala/pi-radar/blob/v0.3.2/README.md#enable-local-setup), then reload and restart the service. If using a different unused admin port, adjust both ends of the tunnel.
 4. From your computer, use a verified SSH connection to the Pi and keep this tunnel open:
 
    ```sh
    ssh -N -L 127.0.0.1:18087:127.0.0.1:18087 USER@PI_ADDRESS
    ```
 
-   Replace the user and address. Open `http://127.0.0.1:18087/#config` and enter the local broker URL (for example, `mqtt://broker.local:1883`) and dedicated broker login. Review Home Assistant's Recorder settings, acknowledge the history choice, and select **Connect**. The history choice does not configure Recorder. Do not expose the administration listener to the network.
+   Replace the user and address. Open `http://127.0.0.1:18087/#config`. Unlock MQTT settings with the separate local admin key as documented in the v0.3.2 guide. Enter the broker host (for example, `broker.local`, without scheme or port), select **8883 — TLS (recommended)**, and enter the dedicated broker login. Review Home Assistant's Recorder settings, acknowledge the history choice, and select **Connect**. The history choice does not configure Recorder. Keep the administration listener on loopback.
 5. In Home Assistant, open **Settings → Devices & services → MQTT** and locate the Pi Radar device. Verify **Front motion**, **Rear motion**, and **Motion** (combined). The rear entity is unavailable when Dual Radar is disabled. Test each enabled sensor before installing the card.
 
-**Trusted LAN only:** The released Pi Radar MQTT setup uses plain MQTT, with no TLS or broker authentication by certificate; credentials travel unencrypted. Use a restricted account and a reserved broker IP. Do not expose the broker or Pi Radar dashboard to the Internet. For persistent login, v0.3.1 offers **Remember login on this Pi**; leave it unchecked if automatic plaintext reconnect is unsuitable. It requires systemd 256+ with supported unattended user-scoped credentials and an existing host key. Verify **Saved login enabled** after connecting. Encryption protects the saved file at rest, not network traffic or a compromised Pi. See the [reboot reconnect and downgrade guidance](https://github.com/jpekala/pi-radar/blob/v0.3.1/README.md#optional-reboot-reconnect-031).
+**Local network only:** In v0.3.2, TLS on 8883 verifies the broker certificate chain and hostname/IP SAN; there is no fallback to 1883. If you explicitly select plaintext 1883, credentials and motion data travel unencrypted. Use a restricted account and reserved broker IP, with no Internet exposure. Follow the release guide for a private CA, if used. For persistent login, supported hosts can use **Remember login on this Pi** and verify **Saved login enabled**. An older unmarked saved login pauses until you unlock Config, choose the transport and explicitly replace the login. Encryption at rest does not protect a compromised Pi. See the [reboot reconnect and downgrade guidance](https://github.com/jpekala/pi-radar/blob/v0.3.2/README.md#optional-reboot-reconnect-031).
 
 <!-- ha-marketplace:exclude-start -->
 ## Install the card
@@ -65,7 +66,7 @@ The [HACS default catalog submission](https://github.com/hacs/default/pull/16414
 
 ### Manual installation
 
-1. Download the released [pi-radar-card.js](https://github.com/jpekala/pi-radar-card/releases/download/v0.1.0/pi-radar-card.js).
+1. Download the released [pi-radar-card.js](https://github.com/jpekala/pi-radar-card/releases/download/v0.1.1/pi-radar-card.js).
 2. Copy the file to the Home Assistant configuration directory's `www/` folder (for example, `/config/www/pi-radar-card.js`). Create that folder if needed; restart Home Assistant if a newly created `www` folder is not being served.
 3. In dashboard resources, register `/local/pi-radar-card.js` with resource type **JavaScript module**. For YAML-managed resources, add the same URL with `type: module` to your existing resources list.
 4. Reload the dashboard/browser. Do not add another resource if the Marketplace installation has already registered the module.
@@ -114,11 +115,11 @@ With Pi Radar's MQTT publisher, a healthy stream clears after five seconds of qu
 | Rear is unavailable with one module | Expected when Dual Radar is off. Remove the `rear` key or choose None. With two modules, check Dual Radar and the rear serial feed in Pi Radar. |
 | A wedge is gray or shows the wrong side | Compare the exact selected entity in Developer tools → States. Check mounting, live radar feed, and front/rear assignments. Unknown or unavailable is not Clear. |
 | Motion remains on briefly after movement stops | Allow five seconds of healthy quiet for Pi Radar's motion state to clear. Check the Home Assistant entity before blaming the card. A still person may not be detected. |
-| Sensors unavailable after Pi or service restart | v0.3.0 and memory-only v0.3.1 installations need manual MQTT login again. For a saved v0.3.1 login, check the service, supported credential store, reserved broker address, and whether Disconnect paused the saved login. Use Resume saved login or replace credentials through local Config. |
-| Sensors unavailable after Home Assistant restarts | Check broker connectivity and `homeassistant/status` delivery to Pi Radar, its retained discovery topic, and fresh state messages. v0.3.1 responds to fresh non-retained Home Assistant online messages, but repeated startup messages or stalled broker output can disrupt availability; the later rediscovery hardening is not in that release. Allow fresh samples and the expiry window; if needed reconnect the publisher through local Config. Do not delete all MQTT discovery data. |
-| MQTT login rejected or saved login fails | Verify address and broker permissions. On v0.3.1, wait 30 seconds after authentication rejection, then explicitly retry or replace the login. If the credential store is unsupported or damaged, follow the release's recovery guide. Inspect the Pi service journal with `journalctl --user -u pi-radar.service -n 30 --no-pager` if using systemd. |
+| Sensors unavailable after Pi or service restart | v0.3.0 and memory-only installations need manual MQTT login again. For saved logins, check the service, supported credential store, reserved broker address and whether Disconnect paused reconnect. On v0.3.2, unlock local Config, select the original transport to resume, or replace an older unmarked/mismatched login explicitly. |
+| Sensors unavailable after Home Assistant restarts | Check broker connectivity and `homeassistant/status` delivery to Pi Radar, its retained discovery topic, and fresh state messages. v0.3.2 includes coalesced startup messages and recovery from stalled MQTT output. Allow fresh samples and the expiry window; if needed reconnect through local Config. Do not delete all MQTT discovery data. |
+| MQTT login rejected or saved login fails | Verify address and broker permissions. On v0.3.2 verify TLS trust/name and selected transport; wait 30 seconds after authentication rejection, then explicitly retry or replace the login. If the credential store is unsupported or damaged, follow the release's recovery guide. Inspect the Pi service journal with `journalctl --user -u pi-radar.service -n 30 --no-pager` if using systemd. |
 
-For retired devices, disconnect the publisher first, then follow [Pi Radar's rollback guidance](https://github.com/jpekala/pi-radar/blob/v0.3.1/README.md#disable-or-roll-back) to remove only its exact retained discovery entry. If downgrading or retiring a saved-login installation, choose **Forget login** and confirm **No saved login**; if removal fails, revoke the old login at the broker before restarting.
+For retired devices, disconnect the publisher first, then follow [Pi Radar's rollback guidance](https://github.com/jpekala/pi-radar/blob/v0.3.2/README.md#disable-or-roll-back) to remove only its exact retained discovery entry. If downgrading or retiring a saved-login installation, choose **Forget login** and confirm **No saved login**; if removal fails, revoke the old login at the broker before restarting.
 
 ## Remove
 
