@@ -6,12 +6,19 @@ class PiRadarCard extends HTMLElement {
   static getConfigElement() { return document.createElement("pi-radar-card-editor"); }
   static getStubConfig(hass) {
     const ids = Object.keys(hass?.states || {});
-    const front = ids.find(id => id.endsWith("_front_motion") && motionEntity.test(id));
-    const rear = front?.replace(/_front_motion$/, "_rear_motion");
+    const front = ids.find(id => motionEntity.test(id) && id.endsWith("_front_motion"))
+      || ids.find(id => motionEntity.test(id) && hass.states[id]?.attributes?.device_class === "motion");
+    const rear = front?.endsWith("_front_motion") ? front.replace(/_front_motion$/, "_rear_motion") : undefined;
     return {front: front || "", ...(rear && ids.includes(rear) ? {rear} : {})};
   }
   getCardSize() { return 4; }
   setConfig(config) {
+    if (config.front === "" && !config.rear) {
+      this.config = {front:""};
+      if (!this.shadowRoot) this.build();
+      this.update();
+      return;
+    }
     if (!motionEntity.test(config.front) || (config.rear && (!motionEntity.test(config.rear) || config.rear === config.front))) {
       throw new Error("Select a front binary sensor and, optionally, a different rear binary sensor.");
     }
@@ -35,10 +42,17 @@ class PiRadarCard extends HTMLElement {
       ${[22,44,66,88,110].map(r=>`<circle cx="120" cy="120" r="${r}"/>`).join("")}
       ${sides.map((side,i)=>`<g id="${side}"><path d="${i ? 'M120 120 L210 183 A110 110 0 0 1 30 183 Z':'M120 120 L30 57 A110 110 0 0 1 210 57 Z'}"/>
       <text class="name" x="120" y="${i?183:54}">${i?"Rear":"Front"}</text><text class="value" x="120" y="${i?202:73}"></text></g>`).join("")}
-      </svg></ha-card>`;
+      </svg><p class="setup" hidden>Select a front motion sensor in the card editor to get started.</p></ha-card>`;
   }
   update() {
     if (!this.config) return;
+    if (!this.config.front) {
+      this.shadowRoot.querySelector(".setup").toggleAttribute("hidden", false);
+      this.shadowRoot.querySelector("svg").toggleAttribute("hidden", true);
+      return;
+    }
+    this.shadowRoot.querySelector(".setup").toggleAttribute("hidden", true);
+    this.shadowRoot.querySelector("svg").toggleAttribute("hidden", false);
     const labels = [];
     for (const side of sides) {
       const group = this.shadowRoot.getElementById(side);
@@ -77,6 +91,7 @@ class PiRadarEditor extends HTMLElement {
       }
       select.value = current || "";
       select.onchange = () => {
+        if (side === "rear" && !this.config.front) return;
         if (side === "front" && !select.value) return;
         if (select.value) this.config[side] = select.value;
         else delete this.config[side];

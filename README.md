@@ -55,13 +55,13 @@ MQTT is disabled by default. On the Pi, install or upgrade to the published [Pi 
 
 Choose one installation method to avoid registering the module twice.
 
-### Home Assistant Marketplace (Add from link)
+### Home Assistant Marketplace (default catalog)
 
 [![Open Pi Radar Card in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpekala&repository=pi-radar-card&category=plugin)
 
-In **Settings → Marketplace**, use **Add from link** with `https://github.com/jpekala/pi-radar-card` and select the Dashboard category if prompted. Install the card and refresh the browser. If you manage dashboard resources in YAML, follow the resource instructions shown during installation.
+In **Settings → Marketplace**, search for **Pi Radar Card** under Dashboard. If it is not listed yet, use **Add from link** with `https://github.com/jpekala/pi-radar-card` and select the Dashboard category if prompted. Install the card once and refresh the browser. If you manage dashboard resources in YAML, follow the resource instructions shown during installation.
 
-The v0.1.0 release is not listed in the default Marketplace catalog. Use Add from link rather than searching the catalog; if Marketplace or the option is unavailable in your Home Assistant installation, use the manual method.
+The [HACS default catalog submission](https://github.com/hacs/default/pull/16414) was accepted on December 28, 2026. Catalog availability can lag by up to eight hours. If Marketplace is unavailable, use the manual installation method.
 
 ### Manual installation
 
@@ -108,7 +108,7 @@ With Pi Radar's MQTT publisher, a healthy stream clears after five seconds of qu
 | Symptom | What to check |
 | --- | --- |
 | Pi Radar card missing or custom element does not exist | Check that the release JavaScript is registered once as a module. For a manual installation, open `/local/pi-radar-card.js` on your Home Assistant server to check that it is served. Reload the dashboard and clear stale browser cache if needed. |
-| Marketplace does not find the card | Use Add from link with the repository URL, or install the release manually. Default catalog listing was not part of the v0.1.0 release. |
+| Marketplace does not find the card | The default catalog entry was accepted, but it can take time to appear. Refresh the catalog, or use Add from link with the repository URL; install manually only if needed. |
 | MQTT entities are missing | Verify Pi Radar is v0.3.0 or later, the optional MQTT dependency and admin listener are enabled, Pi Radar is connected, and Home Assistant uses the same broker with discovery enabled. Check the publisher's permission to publish its retained discovery topic; check that Home Assistant can read it. Look in the MQTT integration before configuring the card. |
 | A sensor cannot be selected or the card says to select a front sensor | Use the exact Home Assistant `binary_sensor.*` ID, not an MQTT topic, device name, or combined sensor in place of a directional one. Front is required; rear must be distinct. |
 | Rear is unavailable with one module | Expected when Dual Radar is off. Remove the `rear` key or choose None. With two modules, check Dual Radar and the rear serial feed in Pi Radar. |
